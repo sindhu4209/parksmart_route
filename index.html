@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ParkSmart Route • Vizag Live ETA</title>
+  <style>
+    :root {
+      --sand: #ece6d9;
+      --paper: rgba(252, 251, 248, 0.94);
+      --ink: #1e242b;
+      --muted: #5c6670;
+      --line: #ddd5c6;
+      --accent: #1f4e5f;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --bad: #dc2626;
+      --bad-bg: #fee2e2;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(31, 78, 95, 0.12), transparent 40%),
+        radial-gradient(circle at 88% 82%, rgba(21, 128, 61, 0.10), transparent 42%),
+        linear-gradient(135deg, #e8f0f2 0%, #f4efe6 48%, #e9efe8 100%);
+      background-attachment: fixed;
+    }
+    header {
+      background: rgba(252, 251, 248, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .wrap { max-width: 1140px; margin: 22px auto 44px; padding: 0 16px; }
+    .slide { display: none; }
+    .slide.active { display: block; }
+    .card {
+      background: var(--paper);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
+    }
+    .hero-banner {
+      background:
+        linear-gradient(120deg, rgba(15, 23, 42, 0.82), rgba(31, 78, 95, 0.78)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='220' viewBox='0 0 600 220'%3E%3Crect fill='%231f4e5f' width='600' height='220'/%3E%3Cpath d='M0 170 Q150 110 300 155 T600 130 L600 220 L0 220 Z' fill='%232d6a7c' opacity='.55'/%3E%3Cpath d='M-20 80 Q140 120 280 60 T620 95' stroke='%2399f6e4' stroke-width='3' fill='none' opacity='.35'/%3E%3Ccircle cx='120' cy='85' r='8' fill='%23facc15' opacity='.8'/%3E%3Ccircle cx='460' cy='68' r='8' fill='%23ef4444' opacity='.8'/%3E%3C/svg%3E");
+      background-size: cover;
+      background-position: center;
+      color: #fff;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .hero-banner h2 { margin: 0 0 4px; font-size: 20px; }
+    .hero-banner p { margin: 0; font-size: 13px; color: #e2e8f0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 10px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+      background: #fff; font-size: 14px; margin-top: 5px;
+    }
+    button {
+      padding: 10px 14px; border-radius: 10px; border: none; font-weight: 700;
+      cursor: pointer; background: var(--accent); color: #fff; margin-top: 12px;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.93; transform: translateY(-1px); }
+    button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    button.ok { background: var(--ok); }
+    button.btn-sm { margin: 0; padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 12px; font-weight: 600; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #fff; border: 1px solid var(--line); padding: 5px 11px; border-radius: 999px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04); cursor: pointer;
+    }
+    .chip.active-path {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(31, 78, 95, 0.22);
+      background: #f0f7f9;
+    }
+    .chip.done-path { opacity: 0.65; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .canvas-wrap {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #d5ccb8;
+      box-shadow: inset 0 0 24px rgba(15, 23, 42, 0.08);
+    }
+    canvas {
+      width: 100%; height: 440px; display: block;
+      cursor: pointer;
+      background: #e6efe9;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 14px; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+    tbody tr { cursor: pointer; }
+    tbody tr.active-row { background: rgba(31, 78, 95, 0.08); }
+    tbody tr.done-row { opacity: 0.72; }
+    .mono { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .time-green { color: var(--ok); background: var(--ok-bg); padding: 4px 8px; border-radius: 6px; display: inline-block; }
+    .time-red { color: var(--bad); background: var(--bad-bg); padding: 4px 8px; border-radius: 6px; display: inline-block; }
+    .badge-red { background: var(--bad); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; }
+    .badge-green { background: var(--ok); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid #fcd34d; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; display: inline-block; margin-top: 4px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .rule-note {
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #f0f7f9;
+      border: 1px solid #cde0e6;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 8px; }
+    .shop-item {
+      border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px;
+      display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer;
+    }
+    .shop-item input { width: auto; margin: 0; }
+    .hint-bar {
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .delivery-panel {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid #cce3d5;
+      background: linear-gradient(135deg, #f3faf6 0%, #ffffff 100%);
+    }
+    .delivery-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .delivery-item {
+      background: #fff;
+      border: 1px solid #bbf7d0;
+      border-left: 5px solid var(--ok);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 12.5px;
+    }
+    .nearby-note {
+      font-size: 11.5px;
+      color: var(--ok);
+      font-weight: 700;
+      margin-top: 3px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>ParkSmart Route</strong> <span class="muted" id="hdrMeta">• Driver Login</span></div>
+    <div class="row">
+      <button class="ghost btn-sm" onclick="goSlide(1)">1. Login</button>
+      <button class="ghost btn-sm" onclick="goSlide(2)">2. Areas &amp; Shops</button>
+      <button class="ghost btn-sm" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- SLIDE 1 -->
+    <section class="slide active" id="slide1">
+      <div class="card" style="max-width:650px;margin:24px auto">
+        <div class="hero-banner">
+          <h2>Driver Shift Sign-In</h2>
+          <p>Weight-rule routing (Park &amp; Walk, Park &amp; Wait, Heavy Bay) with vehicle-sized nearby parking fallback.</p>
+        </div>
+        <div class="grid-2">
+          <div><label>Driver ID</label><input id="drvId" placeholder="e.g. VZG-104" /></div>
+          <div>
+            <label>Type of Vehicle</label>
+            <select id="vehType" onchange="updateRuleHint()">
+              <option value="">Select vehicle</option>
+              <option>Bike</option>
+              <option>Auto</option>
+              <option>Car</option>
+              <option>Van</option>
+              <option>Other Heavy Vehicle</option>
+            </select>
+          </div>
+          <div>
+            <label>Type of Item</label>
+            <select id="itemType">
+              <option value="">Select item</option>
+              <option>Parcels</option><option>Groceries</option><option>Pharmacy</option><option>Heavy Cartons</option>
+            </select>
+          </div>
+          <div><label>Number of Items</label><input id="itemCount" type="number" placeholder="e.g. 10" /></div>
+        </div>
+        <label>Item Weight Rule</label>
+        <select id="itemWtRule" onchange="updateRuleHint()">
+          <option value="">Select weight range</option>
+          <option value="1-10">1 – 10 kg (Light load • Park &amp; Walk)</option>
+          <option value="10-100">10 – 100 kg (Medium load • Park &amp; Wait)</option>
+          <option value="100+">Above 100 kg (Heavy load • Direct Heavy Bay)</option>
+        </select>
+        <div class="rule-note" id="rulePreview">Select a vehicle and weight range to see the assigned routing mode.</div>
+        <button style="width:100%" onclick="saveDriver()">Submit &amp; Select Areas →</button>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide" id="slide2">
+      <div class="card">
+        <div class="hero-banner">
+          <h2>Vizag Source, Destination Area &amp; Shops</h2>
+          <p>Choose your pickup hub and destination shops. Stops without parking automatically link to a nearby bay matching your vehicle size.</p>
+        </div>
+        <div class="grid-2">
+          <div><label>Source Area</label><select id="srcArea" onchange="renderShops()"></select></div>
+          <div><label>Destination Area</label><select id="dstArea" onchange="renderShops()"></select></div>
+        </div>
+        <label>Select Destination Shops</label>
+        <div class="shop-grid" id="shopGrid"></div>
+        <button class="ok" onclick="buildRoute()">Show Algorithm, Map &amp; Times →</button>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide" id="slide3">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <h2 id="algoTitle" style="margin:0 0 4px">Selected Algorithm</h2>
+            <div class="muted" id="algoSub"></div>
+          </div>
+          <div class="row">
+            <select id="activeRouteSelect" style="width:auto;margin:0;padding:8px 11px" onchange="selectRoute(+this.value)"></select>
+            <button class="ghost btn-sm" onclick="rerollParking()">Re-roll Parking</button>
+            <button class="ghost btn-sm" onclick="toggleGps()">Live Phone GPS</button>
+            <button class="ghost btn-sm" onclick="exportCsv()">CSV</button>
+            <button class="ghost btn-sm" onclick="goSlide(2)">Edit Shops</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="legend" id="legend"></div>
+        <div class="canvas-wrap">
+          <canvas id="routeCanvas" width="1060" height="440"></canvas>
+        </div>
+        <div class="hint-bar">
+          <span>🖱️ <strong>Free Single Cursor:</strong> Move near any <strong>undelivered</strong> route (delivered paths are locked).</span>
+          <span><strong style="color:#15803d">■ Green</strong> = Reach / Nearby Bay &nbsp;|&nbsp; <strong style="color:#dc2626">■ Red</strong> = Full / Parking Time</span>
+        </div>
+
+        <div class="delivery-panel" id="activeTripBar"></div>
+
+        <div class="delivery-panel" style="margin-top:12px" id="deliveredLogBox">
+          <div class="row" style="justify-content:space-between">
+            <strong style="font-size:13.5px">📦 Delivered Orders Summary</strong>
+            <span class="muted" id="deliveredCount">0 delivered</span>
+          </div>
+          <div class="delivery-list" id="deliveredList">
+            <div class="muted" style="padding-top:6px">No deliveries marked yet. Move the cursor along an active path and click <strong>Mark Delivered ✓</strong>.</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Source → Destination Shop</th>
+              <th>Path / Slot Status</th>
+              <th>Distance</th>
+              <th>Duration to Reach (Dynamic)</th>
+              <th>Parking Time (Static)</th>
+              <th>Total Time</th>
+              <th>Delivery</th>
+            </tr>
+          </thead>
+          <tbody id="timeRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const AREAS = {
+      "Pendurthi": { x: 165, y: 220, shops: [
+        { name: "Pendurthi Central Stores", x: 540, y: 92, basePark: [7, 13], speed: 0.032, bend: -68,
+          altPark: { name: "Pendurthi Rythu Bazar Bay", x: 755, y: 58, extraTime: [4, 7] } },
+        { name: "Pendurthi Health Care", x: 790, y: 215, basePark: [5, 10], speed: 0.041, bend: 48,
+          altPark: { name: "Pendurthi Junction Lot", x: 935, y: 155, extraTime: [3, 6] } },
+        { name: "Pendurthi Fresh Market", x: 565, y: 350, basePark: [9, 16], speed: 0.027, bend: -42,
+          altPark: { name: "Pendurthi Highway Bay", x: 775, y: 382, extraTime: [5, 9] } }
+      ]},
+      "NAD Junction": { x: 165, y: 220, shops: [
+        { name: "NAD Sri Sai Kirana", x: 550, y: 96, basePark: [8, 15], speed: 0.035, bend: -70,
+          altPark: { name: "NAD Flyover Service Bay", x: 760, y: 60, extraTime: [4, 8] } },
+        { name: "NAD Annapurna Medicals", x: 795, y: 220, basePark: [6, 12], speed: 0.029, bend: 52,
+          altPark: { name: "Kancharapalem Road Lot", x: 938, y: 160, extraTime: [4, 7] } },
+        { name: "NAD Metro Mart", x: 545, y: 352, basePark: [10, 18], speed: 0.044, bend: -44,
+          altPark: { name: "Gopalapatnam Open Bay", x: 770, y: 386, extraTime: [5, 9] } }
+      ]},
+      "RTC Complex": { x: 165, y: 215, shops: [
+        { name: "Dwaraka Book Hub", x: 555, y: 92, basePark: [7, 14], speed: 0.031, bend: -62,
+          altPark: { name: "RTC Basement Parking", x: 765, y: 58, extraTime: [4, 8] } },
+        { name: "Dwaraka Pharma", x: 800, y: 215, basePark: [5, 11], speed: 0.042, bend: 50,
+          altPark: { name: "Asilmetta Plaza Lot", x: 940, y: 158, extraTime: [3, 6] } },
+        { name: "Dwaraka Electronics", x: 565, y: 350, basePark: [8, 15], speed: 0.036, bend: -40,
+          altPark: { name: "Dwaraka Nagar Side Bay", x: 780, y: 385, extraTime: [4, 7] } }
+      ]},
+      "Gajuwaka": { x: 165, y: 220, shops: [
+        { name: "Gajuwaka Main Mart", x: 550, y: 96, basePark: [6, 12], speed: 0.033, bend: -64,
+          altPark: { name: "Old Gajuwaka Bus Bay", x: 760, y: 60, extraTime: [4, 7] } },
+        { name: "Gajuwaka Apollo Point", x: 795, y: 225, basePark: [5, 10], speed: 0.043, bend: 48,
+          altPark: { name: "BHPV Corner Lot", x: 938, y: 165, extraTime: [3, 6] } },
+        { name: "Gajuwaka Home Needs", x: 540, y: 352, basePark: [7, 14], speed: 0.028, bend: -40,
+          altPark: { name: "Auto Nagar Wide Bay", x: 765, y: 388, extraTime: [5, 9] } }
+      ]}
+    };
+
+    const VEHICLE_SPECS = {
+      "Bike": { bayLabel: "Two-Wheeler Bay", parkMult: 0.65, speedBoost: 1.25 },
+      "Auto": { bayLabel: "3-Wheeler Bay", parkMult: 0.85, speedBoost: 1.1 },
+      "Car": { bayLabel: "Standard Car Slot", parkMult: 1.0, speedBoost: 1.05 },
+      "Van": { bayLabel: "Delivery Van Bay", parkMult: 1.2, speedBoost: 0.95 },
+      "Other Heavy Vehicle": { bayLabel: "Heavy Truck Loading Bay", parkMult: 1.4, speedBoost: 0.82 }
+    };
+
+    const COLORS = ["#2563eb", "#7c3aed", "#c26d3a", "#0d9488"];
+    let driver = null, plan = null, gpsId = null;
+    let activeIdx = -1;
+    let routeProgress = 0;
+
+    const keys = Object.keys(AREAS);
+    srcArea.innerHTML = keys.map(k => `<option>${k}</option>`).join("");
+    dstArea.innerHTML = keys.map(k => `<option>${k}</option>`).join("");
+    srcArea.value = "NAD Junction";
+    dstArea.value = "NAD Junction";
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function formatDuration(mins) {
+      const total = Math.max(0, Math.round(mins));
+      if (total < 60) return `${total}min`;
+      const h = Math.floor(total / 60);
+      const m = total % 60;
+      return m === 0 ? `${h}h` : `${h}h ${m}min`;
+    }
+
+    function getAlgoForSelection(wtRule, vehicle) {
+      if (wtRule === "100+" || vehicle === "Other Heavy Vehicle") {
+        return { key: "heavy_bay", label: "Direct Heavy Bay Routing (Above 100 kg / Heavy Vehicle)" };
+      }
+      if (wtRule === "10-100") {
+        return { key: "park_wait", label: "Park & Wait Routing (10–100 kg Medium Load)" };
+      }
+      return { key: "park_walk", label: "Park & Walk Cluster Routing (1–10 kg Light Load)" };
+    }
+
+    function updateRuleHint() {
+      const wt = itemWtRule.value, veh = vehType.value;
+      if (!wt && !veh) {
+        rulePreview.textContent = "Select a vehicle and weight range to see the assigned routing mode.";
+        return;
+      }
+      const algo = getAlgoForSelection(wt || "1-10", veh || "Car");
+      const bay = VEHICLE_SPECS[veh]?.bayLabel || "Matching Bay";
+      rulePreview.textContent = `Assigned Mode: ${algo.label} • Fallback Space: ${bay}`;
+    }
+
+    function goSlide(n) {
+      [1,2,3].forEach(i => document.getElementById("slide"+i).classList.toggle("active", i === n));
+      if (n === 2) renderShops();
+    }
+
+    function saveDriver() {
+      const id = drvId.value.trim(), vehicle = vehType.value, type = itemType.value, cnt = +itemCount.value, wtRule = itemWtRule.value;
+      if (!id || !vehicle || !type || !cnt || !wtRule) return alert("Fill all fields.");
+      driver = { id, vehicle, type, cnt, wtRule };
+      hdrMeta.textContent = `• ${id} (${vehicle} • ${wtRule} kg)`;
+      goSlide(2);
+    }
+
+    function logout() {
+      if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; }
+      driver = null; plan = null; routeProgress = 0; activeIdx = -1;
+      drvId.value = vehType.value = itemType.value = itemCount.value = itemWtRule.value = "";
+      hdrMeta.textContent = "• Driver Login";
+      updateRuleHint();
+      goSlide(1);
+    }
+
+    function renderShops() {
+      const shops = AREAS[dstArea.value].shops;
+      shopGrid.innerHTML = shops.map((s, i) =>
+        `<label class="shop-item"><input type="checkbox" class="scb" value="${i}" checked /><span>${s.name}</span></label>`
+      ).join("");
+    }
+
+    function rollParkingForAlgo(base, algoKey, vehicle) {
+      const vehSpec = VEHICLE_SPECS[vehicle] || VEHICLE_SPECS["Car"];
+      const algoMult = algoKey === "heavy_bay" ? 1.25 : algoKey === "park_wait" ? 1.05 : 0.8;
+      const rawMins = Math.max(2, Math.round(randInt(base.basePark[0], base.basePark[1]) * algoMult * vehSpec.parkMult));
+      const slotsAvailable = rawMins <= 11;
+
+      if (slotsAvailable) {
+        return {
+          mins: rawMins,
+          slotsAvailable: true,
+          nearbyPark: null
+        };
+      }
+
+      // If no slot at the shop, assign a live nearby parking location sized for the selected vehicle
+      const altMins = Math.max(2, Math.round(randInt(base.altPark.extraTime[0], base.altPark.extraTime[1]) * vehSpec.parkMult));
+      return {
+        mins: 0,
+        slotsAvailable: false,
+        nearbyPark: {
+          name: base.altPark.name,
+          x: base.altPark.x,
+          y: base.altPark.y,
+          bayType: vehSpec.bayLabel,
+          parkTime: altMins,
+          slotsFree: randInt(2, 6)
+        }
+      };
+    }
+
+    function nextUndeliveredIndex(fromIdx = -1) {
+      if (!plan) return -1;
+      for (let offset = 1; offset <= plan.shops.length; offset++) {
+        const idx = (fromIdx + offset) % plan.shops.length;
+        if (!plan.shops[idx].delivered) return idx;
+      }
+      return -1;
+    }
+
+    function buildRoute() {
+      const sName = srcArea.value, dName = dstArea.value;
+      const src = AREAS[sName];
+      const chosen = [...document.querySelectorAll(".scb:checked")].map(e => +e.value);
+      if (!chosen.length) return alert("Select at least one shop.");
+
+      const algo = getAlgoForSelection(driver.wtRule, driver.vehicle);
+
+      const shops = chosen.map((idx, k) => {
+        const base = AREAS[dName].shops[idx];
+        const midX = (src.x + base.x) / 2 + (k - 1) * 24;
+        const midY = (src.y + base.y) / 2 + base.bend;
+        const parkInfo = rollParkingForAlgo(base, algo.key, driver.vehicle);
+        return {
+          ...base,
+          midX,
+          midY,
+          color: COLORS[k % COLORS.length],
+          staticPark: parkInfo.mins,
+          slotsAvailable: parkInfo.slotsAvailable,
+          nearbyPark: parkInfo.nearbyPark,
+          delivered: false,
+          deliveredAt: null,
+          deliveredStats: null
+        };
+      });
+
+      plan = { sName, dName, src: { x: src.x, y: src.y }, shops, algoKey: algo.key, algoLabel: algo.label };
+      activeIdx = 0;
+      routeProgress = 0;
+
+      activeRouteSelect.innerHTML = shops.map((s, i) =>
+        `<option value="${i}">Cursor on P${i + 1}: ${s.name}</option>`
+      ).join("");
+
+      algoTitle.textContent = `Selected: ${algo.label}`;
+      algoSub.textContent = `${driver.id} • ${driver.vehicle} (${driver.wtRule} kg) • ${sName} → ${dName} • Full stops automatically show nearby ${VEHICLE_SPECS[driver.vehicle].bayLabel}.`;
+      goSlide(3);
+      renderAll();
+    }
+
+    function selectRoute(idx) {
+      if (!plan) return;
+      const shop = plan.shops[idx];
+      if (!shop || shop.delivered) return;
+      activeIdx = idx;
+      activeRouteSelect.value = String(activeIdx);
+      routeProgress = 0;
+      renderAll();
+    }
+
+    function markDelivered(idx) {
+      if (!plan) return;
+      const s = plan.shops[idx];
+      if (!s || s.delivered) return;
+      const vehSpec = VEHICLE_SPECS[driver.vehicle] || VEHICLE_SPECS["Car"];
+      const fullPx = Math.hypot(plan.src.x - s.x, plan.src.y - s.y);
+      const km = +(fullPx / 115).toFixed(2);
+      const travel = Math.max(1, Math.round(fullPx * s.speed / vehSpec.speedBoost));
+      const park = s.slotsAvailable ? s.staticPark : (s.nearbyPark?.parkTime || 0);
+      const total = travel + park;
+
+      s.delivered = true;
+      s.deliveredAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      s.deliveredStats = {
+        km, travel, park, total,
+        parkUsed: s.slotsAvailable ? "At Shop Bay" : (s.nearbyPark?.name || "Nearby Bay")
+      };
+
+      if (activeIdx === idx) {
+        activeIdx = nextUndeliveredIndex(idx);
+        routeProgress = 0;
+      }
+      renderAll();
+    }
+
+    function updateLegend() {
+      if (!plan) return;
+      legend.innerHTML =
+        `<span class="chip"><span class="dot" style="background:#0f172a"></span>Source: ${plan.sName}</span>` +
+        `<span class="chip"><span class="dot" style="background:#15803d"></span>Slot Open / Nearby Live Bay</span>` +
+        `<span class="chip"><span class="dot" style="background:#dc2626"></span>Shop Full (Detour Shown)</span>` +
+        plan.shops.map((s, i) =>
+          `<span class="chip ${i === activeIdx && !s.delivered ? "active-path" : ""} ${s.delivered ? "done-path" : ""}" onclick="selectRoute(${i})">` +
+          `<span class="dot" style="background:${s.delivered ? "#15803d" : s.color}"></span>P${i + 1}: ${s.name}${s.delivered ? " ✓" : ""}</span>`
+        ).join("");
+    }
+
+    function rerollParking() {
+      if (!plan) return;
+      plan.shops.forEach(s => {
+        if (s.delivered) return;
+        const parkInfo = rollParkingForAlgo(s, plan.algoKey, driver.vehicle);
+        s.staticPark = parkInfo.mins;
+        s.slotsAvailable = parkInfo.slotsAvailable;
+        s.nearbyPark = parkInfo.nearbyPark;
+      });
+      renderAll();
+    }
+
+    function quadPoint(p0, p1, p2, t) {
+      const u = 1 - t;
+      return {
+        x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y
+      };
+    }
+
+    function findNearestUndeliveredRouteAndT(mx, my) {
+      let bestIdx = -1;
+      let bestT = 0;
+      let bestDist = Infinity;
+
+      plan.shops.forEach((s, i) => {
+        if (s.delivered) return;
+        for (let step = 0; step <= 40; step++) {
+          const t = step / 40;
+          const pt = quadPoint(plan.src, { x: s.midX, y: s.midY }, s, t);
+          const d = Math.hypot(mx - pt.x, my - pt.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+            bestT = t;
+          }
+        }
+      });
+      return { idx: bestIdx, t: bestT, dist: bestDist };
+    }
+
+    function drawMapBackground(ctx, W, H) {
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#dce8e2");
+      bg.addColorStop(0.65, "#ece9df");
+      bg.addColorStop(1, "#dbeaf2");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(134, 200, 155, 0.35)";
+      ctx.beginPath(); ctx.ellipse(260, 95, 110, 58, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(760, 355, 145, 70, 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(460, 290, 68, 42, 0.3, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "rgba(125, 195, 224, 0.38)";
+      ctx.beginPath();
+      ctx.moveTo(860, H);
+      ctx.quadraticCurveTo(930, 260, W, 150);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.lineWidth = 4;
+      for (let x = 70; x < W; x += 110) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 28, H); ctx.stroke();
+      }
+      for (let y = 55; y < H; y += 85) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y - 16); ctx.stroke();
+      }
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, 240);
+      ctx.quadraticCurveTo(420, 175, W, 250);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(31, 78, 95, 0.12)";
+      ctx.font = "800 18px system-ui";
+      ctx.fillText("VISAKHAPATNAM • SMART CORRIDOR MAP", 24, H - 18);
+    }
+
+    function drawColoredTimePill(ctx, prefix, travelMin, parkMin, slotsAvailable, delivered, km, cx, cy, borderColor) {
+      ctx.save();
+      ctx.font = "700 11.5px system-ui";
+      const t1 = `${prefix}: ${km.toFixed(2)} km • `;
+      const t2 = `Reach ${formatDuration(travelMin)}`;
+      const t3 = delivered
+        ? " • Delivered ✓"
+        : (slotsAvailable ? ` + Park ${formatDuration(parkMin)}` : ` + Alt Bay ${formatDuration(parkMin)}`);
+      const padX = 10, h = 26;
+      const w = ctx.measureText(t1 + t2 + t3).width + padX * 2;
+      const x = Math.max(10, Math.min(routeCanvas.width - w - 10, cx - w / 2));
+      const y = Math.max(10, Math.min(routeCanvas.height - h - 10, cy - h / 2));
+
+      ctx.shadowColor = "rgba(15, 23, 42, 0.14)";
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.97)";
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, 9);
+      else ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+
+      ctx.textBaseline = "middle";
+      let curX = x + padX;
+      const midY = y + h / 2 + 0.5;
+      ctx.fillStyle = "#1e242b"; ctx.fillText(t1, curX, midY); curX += ctx.measureText(t1).width;
+      ctx.fillStyle = "#15803d"; ctx.fillText(t2, curX, midY); curX += ctx.measureText(t2).width;
+      ctx.fillStyle = delivered ? "#15803d" : "#dc2626";
+      ctx.fillText(t3, curX, midY);
+      ctx.restore();
+    }
+
+    function renderDeliveryPanels(computed) {
+      const active = activeIdx >= 0 ? computed[activeIdx] : null;
+      if (active && !active.s.delivered) {
+        const pct = Math.round(routeProgress * 100);
+        const altInfo = !active.s.slotsAvailable && active.s.nearbyPark
+          ? `<div class="badge-amber">Live Nearby Lot: ${active.s.nearbyPark.name} (${active.s.nearbyPark.bayType} • ${active.s.nearbyPark.slotsFree} free)</div>`
+          : "";
+        activeTripBar.innerHTML = `
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <strong>Active Route (P${active.i + 1}):</strong> ${plan.sName} → <strong>${active.s.name}</strong>
+              <span class="muted">(${pct}% moved • ${driver.vehicle})</span><br/>
+              <span class="muted">Remaining:</span> <strong class="mono">${active.km.toFixed(2)} km</strong> &nbsp;|&nbsp;
+              <span class="time-green mono">Reach ${formatDuration(active.travel)}</span> &nbsp;+&nbsp;
+              <span class="time-red mono">${active.s.slotsAvailable ? "Park" : "Alt Bay Park"} ${formatDuration(active.park)}</span> &nbsp;=&nbsp;
+              <strong class="mono">${formatDuration(active.total)} total</strong>
+              ${altInfo}
+            </div>
+            <div>
+              <button class="ok btn-sm" onclick="markDelivered(${active.i})">Mark ${active.s.name} Delivered ✓</button>
+            </div>
+          </div>
+        `;
+      } else {
+        activeTripBar.innerHTML = `
+          <div class="row" style="justify-content:space-between">
+            <div><strong>All selected destinations delivered ✓</strong> — cursor movement is locked for this shift.</div>
+            <button class="ghost btn-sm" onclick="goSlide(2)">Plan New Stops</button>
+          </div>
+        `;
+      }
+
+      const done = plan.shops.filter(s => s.delivered);
+      deliveredCount.textContent = `${done.length} / ${plan.shops.length} delivered`;
+      if (!done.length) {
+        deliveredList.innerHTML = `<div class="muted" style="padding-top:6px">No deliveries marked yet. Move the cursor along an active path and click <strong>Mark Delivered ✓</strong>.</div>`;
+      } else {
+        deliveredList.innerHTML = done.map(s => `
+          <div class="delivery-item">
+            <strong>${plan.sName} → ${s.name}</strong> <span class="badge-green">Delivered</span><br/>
+            <div class="muted" style="margin-top:4px">
+              Time: <strong>${s.deliveredAt}</strong> • ${s.deliveredStats.km.toFixed(2)} km • ${driver.vehicle}<br/>
+              Parked at: <strong>${s.deliveredStats.parkUsed}</strong><br/>
+              <span style="color:#15803d;font-weight:700">Reach ${formatDuration(s.deliveredStats.travel)}</span> +
+              <span style="color:#dc2626;font-weight:700">Park ${formatDuration(s.deliveredStats.park)}</span> =
+              <strong>${formatDuration(s.deliveredStats.total)}</strong>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    function renderAll() {
+      if (!plan) return;
+      const ctx = routeCanvas.getContext("2d");
+      const W = routeCanvas.width, H = routeCanvas.height;
+      ctx.clearRect(0, 0, W, H);
+      drawMapBackground(ctx, W, H);
+
+      const vehSpec = VEHICLE_SPECS[driver.vehicle] || VEHICLE_SPECS["Car"];
+      const remainingFactor = Math.max(0.05, 1 - routeProgress);
+
+      const computed = plan.shops.map((s, i) => {
+        const fullPx = Math.hypot(plan.src.x - s.x, plan.src.y - s.y);
+        const factor = (!s.delivered && i === activeIdx) ? remainingFactor : 1;
+        const remPx = fullPx * factor;
+        const km = +(remPx / 115).toFixed(2);
+        const travel = Math.max(1, Math.round(remPx * s.speed / vehSpec.speedBoost));
+        const park = s.slotsAvailable ? s.staticPark : (s.nearbyPark?.parkTime || 0);
+        const total = travel + park;
+        return { s, i, km, travel, park, total };
+      });
+
+      // 1. Thick main routing lines
+      computed.forEach(({ s }) => {
+        ctx.save();
+        ctx.globalAlpha = s.delivered ? 0.35 : 1;
+        ctx.strokeStyle = "rgba(255,255,255,0.92)";
+        ctx.lineWidth = 12;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(plan.src.x, plan.src.y);
+        ctx.quadraticCurveTo(s.midX, s.midY, s.x, s.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = s.delivered ? "#15803d" : (s.slotsAvailable ? s.color : "#dc2626");
+        ctx.lineWidth = 7.5;
+        if (plan.algoKey === "park_walk") ctx.setLineDash([12, 8]);
+        else if (plan.algoKey === "park_wait") ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(plan.src.x, plan.src.y);
+        ctx.quadraticCurveTo(s.midX, s.midY, s.x, s.y);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 2. Nearby live parking detours for FULL shops
+      computed.forEach(({ s }) => {
+        if (s.delivered || s.slotsAvailable || !s.nearbyPark) return;
+        const np = s.nearbyPark;
+        ctx.save();
+        ctx.strokeStyle = "#15803d";
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(np.x, np.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Nearby parking lot square "P" pin
+        ctx.fillStyle = "#15803d";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(np.x - 11, np.y - 11, 22, 22, 6);
+        else ctx.rect(np.x - 11, np.y - 11, 22, 22);
+        ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "900 12px system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("P", np.x, np.y + 0.5);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#14532d";
+        ctx.font = "700 11px system-ui";
+        const labelX = np.x > 840 ? np.x - 145 : np.x + 15;
+        ctx.fillText(`${np.name}`, labelX, np.y - 5);
+        ctx.font = "700 10px system-ui";
+        ctx.fillStyle = "#15803d";
+        ctx.fillText(`${np.bayType} • ${np.slotsFree} free (${formatDuration(np.parkTime)})`, labelX, np.y + 9);
+      });
+
+      // 3. Pills & shop circles
+      computed.forEach(({ s, i, km, travel, park }) => {
+        const mid = quadPoint(plan.src, { x: s.midX, y: s.midY }, s, 0.5);
+        drawColoredTimePill(
+          ctx, `P${i + 1}`, travel, park, s.slotsAvailable, s.delivered, km, mid.x, mid.y,
+          s.delivered ? "#15803d" : (s.slotsAvailable ? s.color : "#dc2626")
+        );
+
+        if (!s.slotsAvailable && !s.delivered) {
+          ctx.fillStyle = "rgba(220, 38, 38, 0.22)";
+          ctx.beginPath(); ctx.arc(s.x, s.y, 21, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = s.delivered ? "#15803d" : (s.slotsAvailable ? "#15803d" : "#dc2626");
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        if (s.delivered) {
+          ctx.fillStyle = "#fff";
+          ctx.font = "900 13px system-ui";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("✓", s.x, s.y + 0.5);
+          ctx.textAlign = "left";
+        }
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 12.5px system-ui";
+        ctx.textBaseline = "middle";
+        ctx.fillText(s.name, s.x + 19, s.y - 6);
+
+        ctx.font = "700 10.5px system-ui";
+        if (s.delivered) {
+          ctx.fillStyle = "#15803d";
+          ctx.fillText("● DELIVERED ✓ (Locked)", s.x + 19, s.y + 10);
+        } else {
+          ctx.fillStyle = s.slotsAvailable ? "#15803d" : "#dc2626";
+          ctx.fillText(s.slotsAvailable ? "● Parking Available" : "● FULL → See nearby P", s.x + 19, s.y + 10);
+        }
+      });
+
+      // 4. Source node
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(plan.src.x, plan.src.y, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#0f172a"; ctx.font = "800 12.5px system-ui";
+      ctx.fillText("START: " + plan.sName, plan.src.x - 40, plan.src.y - 26);
+
+      // 5. Single yellow cursor ONLY on undelivered active path
+      const active = activeIdx >= 0 ? computed[activeIdx] : null;
+      if (active && !active.s.delivered) {
+        const marker = quadPoint(plan.src, { x: active.s.midX, y: active.s.midY }, active.s, routeProgress);
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(marker.x, marker.y, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // 6. Table
+      timeRows.innerHTML = computed.map(({ s, i, km, travel, park, total }) => `
+        <tr class="${i === activeIdx && !s.delivered ? "active-row" : ""} ${s.delivered ? "done-row" : ""}" onclick="selectRoute(${i})">
+          <td>
+            <strong>${plan.sName} → ${s.name}</strong>
+            ${!s.slotsAvailable && s.nearbyPark ? `<div class="nearby-note">↳ Nearby ${s.nearbyPark.bayType}: ${s.nearbyPark.name} (${s.nearbyPark.slotsFree} free)</div>` : ""}
+          </td>
+          <td>
+            <span class="dot" style="background:${s.delivered ? '#15803d' : (s.slotsAvailable ? s.color : '#dc2626')}"></span> Path ${i + 1}
+            ${s.delivered ? '<span class="badge-green">Delivered</span>' : (s.slotsAvailable ? '<span class="badge-green">Open</span>' : '<span class="badge-red">Full • Alt Bay</span>')}
+          </td>
+          <td class="mono">${km.toFixed(2)} km</td>
+          <td class="mono"><span class="time-green">${formatDuration(travel)}</span></td>
+          <td class="mono"><span class="time-red">${formatDuration(park)}</span></td>
+          <td class="mono">${formatDuration(total)}</td>
+          <td onclick="event.stopPropagation()">
+            <button class="btn-sm ${s.delivered ? "ghost" : "ok"}" ${s.delivered ? "disabled" : ""} onclick="markDelivered(${i})">
+              ${s.delivered ? "Delivered ✓" : "Mark Delivered"}
+            </button>
+          </td>
+        </tr>
+      `).join("");
+
+      activeRouteSelect.innerHTML = plan.shops.map((s, i) =>
+        `<option value="${i}" ${s.delivered ? "disabled" : ""}>Cursor on P${i + 1}: ${s.name}${s.delivered ? " (Delivered)" : ""}</option>`
+      ).join("");
+      if (activeIdx >= 0) activeRouteSelect.value = String(activeIdx);
+
+      updateLegend();
+      renderDeliveryPanels(computed);
+    }
+
+    routeCanvas.addEventListener("mousemove", e => {
+      if (!plan || gpsId !== null) return;
+      const r = routeCanvas.getBoundingClientRect();
+      const mx = (e.clientX - r.left) * (routeCanvas.width / r.width);
+      const my = (e.clientY - r.top) * (routeCanvas.height / r.height);
+      const hit = findNearestUndeliveredRouteAndT(mx, my);
+      if (hit.idx === -1) {
+        activeIdx = -1;
+        renderAll();
+        return;
+      }
+      activeIdx = hit.idx;
+      routeProgress = hit.t;
+      renderAll();
+    });
+
+    routeCanvas.addEventListener("mouseleave", () => {
+      if (!plan || gpsId !== null) return;
+      routeProgress = 0;
+      renderAll();
+    });
+
+    function toggleGps() {
+      if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; return; }
+      if (!navigator.geolocation || !plan) return;
+      gpsId = navigator.geolocation.watchPosition(pos => {
+        if (activeIdx === -1 || plan.shops[activeIdx]?.delivered) return;
+        const dx = (pos.coords.longitude - 83.2512) * 1400;
+        routeProgress = Math.max(0, Math.min(1, dx / 650));
+        renderAll();
+      });
+    }
+
+    function exportCsv() {
+      if (!plan || !driver) return;
+      const rows = [["DriverID", "Vehicle", "WeightRule", "Algorithm", "Source", "Shop", "ParkingStatus", "AssignedParkingLocation", "ParkingDuration", "Delivered", "DeliveredAt"]];
+      plan.shops.forEach(s => rows.push([
+        driver.id, driver.vehicle, driver.wtRule, plan.algoKey, plan.sName, s.name,
+        s.slotsAvailable ? "Open" : "Full - Nearby Bay",
+        s.slotsAvailable ? "At Shop Bay" : (s.nearbyPark?.name || "N/A"),
+        formatDuration(s.slotsAvailable ? s.staticPark : (s.nearbyPark?.parkTime || 0)),
+        s.delivered ? "Yes" : "No", s.deliveredAt || ""
+      ]));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" }));
+      a.download = "parksmart_vizag.csv";
+      a.click();
+    }
+  </script>
+</body>
+</html>
